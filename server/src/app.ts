@@ -21,7 +21,19 @@ export function createApp(): Express {
   app.set('trust proxy', env.TRUST_PROXY_HOPS || false);
 
   // Security
-  app.use(helmet());
+  // Style, font and image sources are overridden because helmet's defaults allow https: and inline styles.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: true,
+        directives: {
+          styleSrc: ["'self'"],
+          fontSrc: ["'self'"],
+          imgSrc: ["'self'", 'data:'],
+        },
+      },
+    }),
+  );
   app.use(
     cors({
       origin: env.CLIENT_ORIGIN,
@@ -32,7 +44,6 @@ export function createApp(): Express {
   // Per-IP limits, before any body is parsed so a refused request costs little.
   const limits = createRateLimiters();
   app.use(API_PREFIX, limits.read, limits.write);
-  app.use(`${API_PREFIX}/auth/login`, limits.loginFailures);
 
   // Parsing
   // The largest valid recipe is well under this; anything bigger is refused with a 413.
@@ -52,7 +63,12 @@ export function createApp(): Express {
   if (env.NODE_ENV === 'production') {
     const clientDist = resolve(process.cwd(), 'client', 'dist');
     if (existsSync(clientDist)) {
-      app.use(express.static(clientDist, { cacheControl: false, setHeaders: staticCacheHeaders }));
+      app.use(
+        express.static(clientDist, {
+          cacheControl: false,
+          setHeaders: staticCacheHeaders(clientDist),
+        }),
+      );
       // Express 5 (path-to-regexp v8) no longer accepts a bare '*'; the
       // wildcard must be named.
       app.get('/{*splat}', (_req, res) => {
