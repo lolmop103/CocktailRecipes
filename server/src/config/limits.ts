@@ -20,5 +20,15 @@ export const LOGIN_THROTTLE = {
   idleResetMs: 15 * MINUTE_MS,
 } as const;
 
+/**
+ * Login budget (WP24): per-address share of the global throttle, spec 2026-12-04.
+ * One fixed window per address, starting at its first admitted attempt.
+ */
+export const LOGIN_BUDGET = {
+  attempts: 5,
+  windowMs: 15 * MINUTE_MS,
+  maxAddresses: 10_000,
+} as const;
+
 /** Longest a graceful shutdown may take before the process is forced to exit 1. */
 export const SHUTDOWN_FORCE_MS = 8000;
