@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Branch `feat/wp24-login-limits` (from `develop`). Public repository: commit messages and the PR name WP24 and the requirements only; never describe what was possible before. The local file `docs/security-review-2026-12-02.md` is never staged.
+- Branch `feat/wp24-login-limits` (from `develop`). Public repository: commit messages and the PR name WP24 and the requirements only; never describe what was possible before. Local review notes are never staged.
 - Order per login: request limit → one in flight → address budget → global throttle → password check.
 - Values: `LOGIN_REQUEST_LIMIT` 20 per 60 000 ms; `LOGIN_BUDGET` 5 attempts per 15 min, at most 10 000 addresses; in-flight refusal `Retry-After` 1 s.
 - Every 429 from login uses `TooManyRequestsError('Too many attempts — try again shortly', retryAfterSeconds)` (the existing message); the limiter keeps its own handler and message.

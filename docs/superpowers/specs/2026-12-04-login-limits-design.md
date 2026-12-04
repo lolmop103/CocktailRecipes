@@ -101,10 +101,14 @@ three rounds. Memory is the cgroup `memory.peak` and `oom_kill`, plus a `docker 
 | 3     | 102.3 MiB   | 0        | 40.4 MiB          | 401: 1, 429: 3743 | 429: 10220         |
 
 Overall peak 102.3 MiB. Of it, 97.5 MiB was reached right after seeding, which runs a second
-node process in the container cgroup. Few password checks ran because all load came from one
+node process in the container cgroup. In the 512m rounds 5 real password checks ran. Few ran because all load came from one
 client address, so the request limit, the budget and the throttle refused the rest; at most
 one check runs at any moment, whatever the number of addresses.
 
 Chosen: `mem_limit` = `memswap_limit` = 192m (peak plus 30 % is 133 MiB, rounded up to a
 multiple of 64m). It leaves room for a one-off process run inside the container. Confirmation
 run at 192m: peak 72.5 MiB, 3 password checks during reads, `oom_kill` 0, container up.
+
+Efficiency: the login limiter adds one in-memory store with an unref'd 60 s cleanup timer
+and one entry per address per minute, bounded by time like the read and write limiters.
+The budget map is bounded at 10 000 addresses. No other timers.
