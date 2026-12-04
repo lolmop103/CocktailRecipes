@@ -10,7 +10,7 @@
 Cocktail Recipes runs as one Docker container on a VPS, behind a Caddy you
 already run in Docker. Caddy terminates HTTPS and compresses responses; the app
 publishes no port of its own and is reached only over a Docker network it shares with
-Caddy alone.
+Caddy (on the shared server, a network it shares with Caddy alone).
 
 ```
 visitor ──HTTPS──▶ Caddy ──http://cocktail:3000──▶ app container ──▶ SQLite (volume cocktail-prod-db)
@@ -208,10 +208,11 @@ Values the owner has not decided are placeholders.
 
 - **Ports and exposure:** the `cocktail` service listens on 3000 inside the container.
   Internal only: no published port; the edge reaches it over the app's own Docker network.
+  With a CDN in front, the server accepts HTTPS (443) only from the CDN's address ranges.
 - **Network:** `edge-cocktailrecipes`, external to this compose, created by the edge stack. Only
   the edge Caddy and the `cocktail` service join it; no other app's container does. The
   service joins it through `CADDY_NETWORK=edge-cocktailrecipes` with the alias
-  `cocktailrecipes-cocktail`, and leaves the shared `edge` network.
+  `cocktailrecipes-cocktail`.
 - **Domain:** one hostname, routed to `cocktailrecipes-cocktail.edge-cocktailrecipes:3000`, the
   service's alias on its own network (placeholder `COCKTAIL_DOMAIN`, supplied by the kit; no
   domain is written in this repository). The edge site file is `infra/edge/sites/cocktailrecipes.caddy`

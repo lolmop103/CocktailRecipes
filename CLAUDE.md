@@ -169,8 +169,8 @@ its `apps/cocktailrecipes.yaml` (pin blocked until the owner pins a commit, doma
 VPS); no session here plans or runs server steps. In place: the "Server needs" section
 in `docs/deploy.md`; the compose joins the network named by `CADDY_NETWORK` under the
 alias `cocktailrecipes-cocktail` (R2; on the shared server the app's own
-`edge-cocktailrecipes`, which only the edge Caddy joins besides it); the edge site file `infra/edge/sites/cocktailrecipes.caddy`
-(R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
+`edge-cocktailrecipes`, which only the edge Caddy joins besides it); the edge site
+file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
 lived in the base image's bundled npm); and the dependency upgrades. The release has
