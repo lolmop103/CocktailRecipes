@@ -168,7 +168,7 @@ describe('production boot', () => {
       'object-src': ["'none'"],
       'base-uri': ["'self'"],
       'form-action': ["'self'"],
-      'frame-ancestors': ["'self'"],
+      'frame-ancestors': ["'none'"],
       'script-src-attr': ["'none'"],
       'upgrade-insecure-requests': [],
     });
@@ -183,6 +183,30 @@ describe('production boot', () => {
     expect(all).not.toContain('*');
     for (const [name, values] of Object.entries(csp)) {
       if (name !== 'img-src') expect(values).not.toContain('data:');
+    }
+  });
+
+  it('permissionsPolicy_allFeaturesOff', async () => {
+    const expected =
+      'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), xr-spatial-tracking=()';
+
+    for (const path of ['/', '/api/health']) {
+      const res = await request(app).get(path);
+      expect(res.headers['permissions-policy']).toBe(expected);
+    }
+  });
+
+  it('crossOrigin_noCorsHeaders', async () => {
+    const origin = 'https://other.example';
+    const get = await request(app).get('/api/recipes').set('Origin', origin);
+    const preflight = await request(app)
+      .options('/api/recipes')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST');
+
+    for (const res of [get, preflight]) {
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined();
     }
   });
 

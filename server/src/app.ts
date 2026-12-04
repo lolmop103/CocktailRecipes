@@ -1,6 +1,5 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import cors from 'cors';
 import createError from 'http-errors';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -11,6 +10,30 @@ import { createRateLimiters } from './middleware/rateLimits.js';
 import { apiCacheHeaders, NO_CACHE, staticCacheHeaders } from './middleware/cacheHeaders.js';
 
 const API_PREFIX = '/api';
+
+// Browser features the site does not use, all switched off.
+const PERMISSIONS_POLICY = [
+  'accelerometer',
+  'autoplay',
+  'camera',
+  'display-capture',
+  'encrypted-media',
+  'fullscreen',
+  'geolocation',
+  'gyroscope',
+  'magnetometer',
+  'microphone',
+  'midi',
+  'payment',
+  'picture-in-picture',
+  'publickey-credentials-get',
+  'screen-wake-lock',
+  'sync-xhr',
+  'usb',
+  'xr-spatial-tracking',
+]
+  .map((feature) => `${feature}=()`)
+  .join(', ');
 
 export function createApp(): Express {
   const app = express();
@@ -30,16 +53,16 @@ export function createApp(): Express {
           styleSrc: ["'self'"],
           fontSrc: ["'self'"],
           imgSrc: ["'self'", 'data:'],
+          frameAncestors: ["'none'"],
         },
       },
     }),
   );
-  app.use(
-    cors({
-      origin: env.CLIENT_ORIGIN,
-      credentials: true,
-    }),
-  );
+  // The API is same-origin only (the site's own pages, and the dev proxy), so no CORS headers.
+  app.use((_req, res, next) => {
+    res.set('Permissions-Policy', PERMISSIONS_POLICY);
+    next();
+  });
 
   // Per-IP limits, before any body is parsed so a refused request costs little.
   const limits = createRateLimiters();

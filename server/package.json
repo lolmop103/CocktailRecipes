@@ -22,7 +22,6 @@
   "dependencies": {
     "@cocktail/shared": "workspace:*",
     "better-sqlite3": "^13.2.0",
-    "cors": "^2.8.5",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "helmet": "^8.3.0",
@@ -33,7 +32,6 @@
     "@e18e/eslint-plugin": "^0.8.1",
     "@eslint/js": "^9.1.1",
     "@types/better-sqlite3": "^9.6.0",
-    "@types/cors": "^2.8.17",
     "@types/express": "^5.0.6",
     "@types/http-errors": "^2.0.4",
     "@types/node": "^24.19.4",

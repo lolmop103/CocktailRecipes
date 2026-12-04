@@ -116,7 +116,7 @@ later as a confusing runtime error.
 | ----------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `PORT`                  | `3000`                     | API port                                                                                                       |
 | `NODE_ENV`              | `development`              | `development`, `test`, `production`                                                                            |
-| `CLIENT_ORIGIN`         | — (required in production) | Site's own origin (CORS, writes); `https://` outside localhost; dev: `:5173`                                   |
+| `CLIENT_ORIGIN`         | — (required in production) | Site's own origin (writes); `https://` outside localhost; dev: `:5173`                                         |
 | `DATA_DIR`              | `<cwd>/data-store`         | Where `cocktail.db` is written                                                                                 |
 | `LOG_LEVEL`             | `info`                     | `debug`, `info`, `warn`, `error`                                                                               |
 | `ADMIN_USERNAME`        | — (required in production) | The one account that may change data                                                                           |
