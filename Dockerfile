@@ -1,8 +1,12 @@
+# Base image pinned by digest (multi-arch index of node:24-alpine, read 2026-12-04);
+# the digest is updated through the dependency check.
+ARG NODE_IMAGE=node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+
 # ---------------------------------------------------------------------------
 # Stage 1: builder — full install, build every workspace, then deploy the
 # server's production dependencies into a folder of their own
 # ---------------------------------------------------------------------------
-FROM node:24-alpine AS builder
+FROM ${NODE_IMAGE} AS builder
 
 # Corepack reads `packageManager` from package.json, so the pnpm version is
 # typed in one place only.
@@ -39,7 +43,7 @@ RUN find /deploy/node_modules/better-sqlite3/prebuilds -name '*.node' ! -name 'l
 # ---------------------------------------------------------------------------
 # Stage 2: runner — production dependencies only, no dev tools
 # ---------------------------------------------------------------------------
-FROM node:24-alpine AS runner
+FROM ${NODE_IMAGE} AS runner
 
 WORKDIR /app
 
