@@ -45,7 +45,8 @@ function bodyFor(err: unknown): ApiErrorBody | undefined {
         message: BODY_PARSER_MESSAGES[err.type] ?? standardText(err.status),
       };
     }
-    return { status: err.status, message: err.message };
+    // http-errors marks 5xx as not exposed: their message can hold a file path.
+    return { status: err.status, message: err.expose ? err.message : standardText(err.status) };
   }
   const status = clientStatusOf(err);
   if (status !== undefined) {

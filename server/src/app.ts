@@ -44,9 +44,12 @@ export function createApp(): Express {
   app.set('trust proxy', env.TRUST_PROXY_HOPS || false);
 
   // Security
+  // The API is same-origin only (the site's own pages, and the dev proxy), so no CORS headers.
   // Style, font and image sources are overridden because helmet's defaults allow https: and inline styles.
+  // X-Frame-Options is DENY so older browsers agree with frame-ancestors 'none'.
   app.use(
     helmet({
+      xFrameOptions: { action: 'deny' },
       contentSecurityPolicy: {
         useDefaults: true,
         directives: {
@@ -58,7 +61,7 @@ export function createApp(): Express {
       },
     }),
   );
-  // The API is same-origin only (the site's own pages, and the dev proxy), so no CORS headers.
+  // Browser features the site never uses are switched off.
   app.use((_req, res, next) => {
     res.set('Permissions-Policy', PERMISSIONS_POLICY);
     next();

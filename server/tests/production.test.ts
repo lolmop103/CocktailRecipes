@@ -88,6 +88,12 @@ describe('production boot', () => {
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
   });
 
+  it('xFrameOptions_deny', async () => {
+    const res = await request(app).get('/');
+
+    expect(res.headers['x-frame-options']).toBe('DENY');
+  });
+
   it('indexHtml_noCache', async () => {
     const res = await request(app).get('/');
 

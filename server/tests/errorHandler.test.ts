@@ -103,6 +103,13 @@ describe('errorHandler', () => {
     expect(res.json).toHaveBeenCalledWith({ status: 418, message: 'short and stout' });
   });
 
+  it('unexposedHttpError_standardText', () => {
+    const res = run(createError(500, 'ENOENT: /app/client/dist/x'));
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ status: 500, message: 'Internal Server Error' });
+  });
+
   it('bodyParserJsonError_fixedMessage', () => {
     const res = run(
       createError(400, 'Unexpected token p in JSON at position 7: "pass', {
