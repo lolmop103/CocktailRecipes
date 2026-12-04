@@ -89,7 +89,7 @@ revisit it:
 
 ## Security exceptions
 
-None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.1` for GHSA-g3hv-75wg-m249 (moderate DoS in minimatch <11.0.1; the latest typescript-eslint 8.72.1 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.1, then drop the override.
+None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.9` for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (minimatch DoS advisories up to 11.0.7; typescript-eslint 8.74.0 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.9, then drop the override. `cross-spawn` is 7.1.2 (GHSA-ghv9-86vm-4v8m fixed in 7.1.0) through a lock refresh, no override (2026-12-04).
 
 ## Current status & next steps (updated 2026-11-26)
 
