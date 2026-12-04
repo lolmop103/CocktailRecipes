@@ -1,9 +1,16 @@
 import type { Request, RequestHandler, Response } from 'express';
 import { rateLimit, type RateLimitInfo } from 'express-rate-limit';
-import { READ_LIMIT, WRITE_LIMIT } from '../config/limits.js';
+import { LOGIN_REQUEST_LIMIT, READ_LIMIT, WRITE_LIMIT } from '../config/limits.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD']);
 const MESSAGE = 'Too many requests — try again in a moment';
+
+const TRAILING_SLASHES = /\/+$/;
+
+/** True for the login path in any form the router accepts (case, trailing slash). */
+function isLoginPath(path: string): boolean {
+  return path.toLowerCase().replace(TRAILING_SLASHES, '') === '/auth/login';
+}
 
 /** The library records its counters on the request under `rateLimit`. */
 type LimitedRequest = Request & { rateLimit?: RateLimitInfo };
@@ -29,6 +36,7 @@ const common = {
 export function createRateLimiters(): {
   read: RequestHandler;
   write: RequestHandler;
+  login: RequestHandler;
 } {
   return {
     read: rateLimit({
@@ -40,8 +48,13 @@ export function createRateLimiters(): {
     write: rateLimit({
       ...common,
       ...WRITE_LIMIT,
-      // Login is throttled globally by the login throttle, not per IP.
-      skip: (req) => READ_METHODS.has(req.method) || req.path === '/auth/login',
+      // Login has its own limiter below.
+      skip: (req) => READ_METHODS.has(req.method) || isLoginPath(req.path),
+    }),
+    login: rateLimit({
+      ...common,
+      ...LOGIN_REQUEST_LIMIT,
+      skip: (req) => !(req.method === 'POST' && isLoginPath(req.path)),
     }),
   };
 }

@@ -4,7 +4,16 @@
  * fallback and the JSON 404 for unknown API routes both hold. Express 5
  * changed wildcard route syntax, so this is not a hypothetical.
  */
-import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  beforeEach,
+  afterAll,
+  type MockInstance,
+} from 'vitest';
 import request from 'supertest';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,6 +37,8 @@ describe('production boot', () => {
   const root = mkdtempSync(join(tmpdir(), 'cocktail-prod-'));
   let app: Express;
   let closeDb: () => void = () => undefined;
+  let logError: MockInstance;
+  let logWarn: MockInstance;
 
   beforeAll(async () => {
     mkdirSync(join(root, 'client', 'dist'), { recursive: true });
@@ -52,6 +63,14 @@ describe('production boot', () => {
     // to be closed before the directory can be deleted on Windows.
     const { db } = await import('../src/data/connection.js');
     closeDb = () => db.close();
+    const { logger } = await import('../src/lib/logger.js');
+    logError = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    logWarn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  });
+
+  beforeEach(() => {
+    logError.mockClear();
+    logWarn.mockClear();
   });
 
   afterAll(() => {
@@ -67,6 +86,12 @@ describe('production boot', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+  });
+
+  it('xFrameOptions_deny', async () => {
+    const res = await request(app).get('/');
+
+    expect(res.headers['x-frame-options']).toBe('DENY');
   });
 
   it('indexHtml_noCache', async () => {
@@ -104,6 +129,36 @@ describe('production boot', () => {
 
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ status: 404 });
+    expect(res.body.message).toBe('Cannot GET /api/nope');
+  });
+
+  it('malformedPercentEncoding_api_400', async () => {
+    const res = await request(app).get('/api/recipes/%E0%A4%A');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 400, message: 'Bad Request' });
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('malformedPercentEncoding_page_noServerError', async () => {
+    const res = await request(app).get('/%E0%A4%A');
+
+    expect(res.status).toBeLessThan(500);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('malformedJsonLogin_fixedMessage_bodyNotLogged', async () => {
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Origin', 'http://localhost:3000')
+      .set('Content-Type', 'application/json')
+      .send('{"username":"a","password":"hunter2-secret');
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ status: 400, message: 'Invalid JSON' });
+    expect(res.text).not.toContain('hunter2');
+    expect(JSON.stringify(logWarn.mock.calls)).not.toContain('hunter2');
+    expect(JSON.stringify(logError.mock.calls)).not.toContain('hunter2');
   });
 
   it('csp_directives_matchPolicy', async () => {
@@ -119,7 +174,7 @@ describe('production boot', () => {
       'object-src': ["'none'"],
       'base-uri': ["'self'"],
       'form-action': ["'self'"],
-      'frame-ancestors': ["'self'"],
+      'frame-ancestors': ["'none'"],
       'script-src-attr': ["'none'"],
       'upgrade-insecure-requests': [],
     });
@@ -134,6 +189,30 @@ describe('production boot', () => {
     expect(all).not.toContain('*');
     for (const [name, values] of Object.entries(csp)) {
       if (name !== 'img-src') expect(values).not.toContain('data:');
+    }
+  });
+
+  it('permissionsPolicy_allFeaturesOff', async () => {
+    const expected =
+      'accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), xr-spatial-tracking=()';
+
+    for (const path of ['/', '/api/health']) {
+      const res = await request(app).get(path);
+      expect(res.headers['permissions-policy']).toBe(expected);
+    }
+  });
+
+  it('crossOrigin_noCorsHeaders', async () => {
+    const origin = 'https://other.example';
+    const get = await request(app).get('/api/recipes').set('Origin', origin);
+    const preflight = await request(app)
+      .options('/api/recipes')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST');
+
+    for (const res of [get, preflight]) {
+      expect(res.headers['access-control-allow-origin']).toBeUndefined();
+      expect(res.headers['access-control-allow-credentials']).toBeUndefined();
     }
   });
 

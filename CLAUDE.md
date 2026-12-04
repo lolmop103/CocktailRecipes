@@ -89,15 +89,16 @@ revisit it:
 
 ## Security exceptions
 
-None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.1` for GHSA-g3hv-75wg-m249 (moderate DoS in minimatch <11.0.1; the latest typescript-eslint 8.72.1 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.1, then drop the override.
+None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.9` for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (minimatch DoS advisories up to 11.0.7; typescript-eslint 8.74.0 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.9, then drop the override. `cross-spawn` is 7.1.2 (GHSA-ghv9-86vm-4v8m fixed in 7.1.0) through a lock refresh, no override (2026-12-04).
 
-## Current status & next steps (updated 2026-11-26)
+## Current status & next steps (updated 2026-12-04)
 
-The work-package numbers (WP1 to WP9) are those of BinMark's
-`docs/security-work-packages.md`. Login and session hardening (WP4, spec
+WP1–WP4 in this file are this repository's go-public packages, WP5 onward are BinMark's `docs/security-work-packages.md`. Login and session hardening (WP4, spec
 `2026-11-05-login-session-hardening-design.md`) is done: credential-bound sessions, a
 14 day fixed session lifetime, one session at a time, "Log out everywhere", the login
-throttle (3 free attempts, then a 30 s window with `Retry-After`) and a graceful
+throttle (3 free attempts, then a 30 s window with `Retry-After`), a per-address login
+request limit (20 a minute), one password check at a time, the per-address budget in front
+of the throttle (5 admitted attempts per 15 minutes) and a graceful
 shutdown on SIGTERM and SIGINT. WP9 (GDPR) does not apply here. What remains for the
 first deploy is server work, done by server-ops-kit once the VPS exists: WP5 Branch 3
 (the live restore drill), WP6 (baseline), WP7 (host backups and drill) and WP8 (the
@@ -110,11 +111,13 @@ timeout is 1 s, not 10 s (`docker inspect` shows `StopTimeout=1`), so `docker st
 cuts a request that needs more than 1 s; `compose.prod.yaml` sets
 `stop_grace_period: 10s` on the `cocktail` service for that reason.
 
+Small server fixes (WP26, 2026-12-04): client errors answer fixed messages, production forces the weak-hash flag off, the image build context excludes `.env` files at any depth, the API is same-origin only (no CORS), pages cannot be framed, and browser features are off by Permissions-Policy.
+
 Go-public audit work packages (2026-11-02): WP1 (production fail-safes) and WP2
 (strict CSP, no third-party font, `robots.txt`) are done. WP3, compose hardening
 (`docs/superpowers/specs/2026-11-04-compose-hardening-design.md`), is done: the
 production container is read-only, drops all capabilities, has `no-new-privileges`,
-bounded logs and measured limits (128m memory without swap, 1 CPU, 128 processes);
+bounded logs and measured limits (192m memory without swap, 1 CPU, 128 processes);
 the numbers are in the spec and `docs/deploy.md`, to be rechecked on real data
 after launch. Backups (spec `2026-11-04-backups-design.md`, plan
 `2026-11-04-backups.md`): Branch 1 (the snapshot command here) and Branch 2 (the
@@ -137,6 +140,11 @@ On 2026-10-30 the project moved from npm to pnpm 12 (Node 24, `engines.node`
 `pnpm-workspace.yaml`, CI rebuilt from agent-kit's blocks (`ci.yml`, `test.yml`
 with Safe Chain, the package security baseline in `changes`) and a weekly
 `security.yml` (`pnpm audit`). Push protection is a repository setting.
+Since 2026-12-04 (WP27) `security.yml` runs on the v2 blocks: `audit` (production
+dependencies), `audit-all` (all dependencies, dev tooling included; weekly run only,
+never on pull requests) and `image-scan` of the newest GitHub release; the `Dockerfile`
+base image is pinned by digest (`ARG NODE_IMAGE`, updated through the dependency check)
+and Dependabot proposes GitHub Actions updates only (`.github/dependabot.yml`).
 
 The first scope is complete (cocktail/mocktail tabs, include/exclude/"only
 these" filtering, search, rating, sorting, CRUD, classification, collections,
@@ -164,18 +172,23 @@ container behind BinMark's local edge, for a demo on the home network (README,
 server-ops-kit is the only controller of the server and deploys by image digest from
 its `apps/cocktailrecipes.yaml` (pin blocked until the owner pins a commit, domain and
 VPS); no session here plans or runs server steps. In place: the "Server needs" section
-in `docs/deploy.md`; the compose joins the shared network under the alias
-`cocktailrecipes-cocktail` (R2); the edge site file `infra/edge/sites/cocktailrecipes.caddy`
-(R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
+in `docs/deploy.md`; the compose joins the network named by `CADDY_NETWORK` under the
+alias `cocktailrecipes-cocktail` (R2; on the shared server the app's own
+`edge-cocktailrecipes`, which only the edge Caddy joins besides it); the edge site
+file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
-lived in the base image's bundled npm); and the dependency upgrades. The release has
-not run yet: the owner bumps the version and merges `develop` into `main`. A deploy
+lived in the base image's bundled npm); and the dependency upgrades. Release 0.1.0 ran on
+2026-11-29; 0.1.1 carries the login limits (WP24), the small server fixes (WP26), the
+app's own edge network (WP8 part) and the supply-chain work (WP27). A release is a
+version bump on `develop`, then the owner merging `develop` into `main`. A deploy
 swap is a short restart covered by the edge's retries (SQLite rules out two containers
 at once).
 
 **Open items:**
 
+- **Owner: turn on Dependabot security alerts and updates** in the repository settings
+  (`.github/dependabot.yml` covers GitHub Actions version updates only).
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the
@@ -184,7 +197,7 @@ at once).
   exceptions). Done in `chore/deps-2026-11-06`: `concurrently` 10, `better-sqlite3` 13 (+
   `@types/better-sqlite3` 9), `globals` 17, `@types/supertest` 7, `@types/node` 24. Done in `chore/deps-leftovers-2026-11-07`: `eslint-plugin-react-hooks` 7 with its full recommended
   preset (`useCountdown`, `useUnauthorizedNotice` and `useListboxKeyboard` now adjust state during
-  render instead of in effects). Done in `chore/deps-2026-11-26`: the patch and minor bumps (vite 8.3.8, plugin-react 6.3.0, playwright 1.65.1, react-query 5.108.4, react-router-dom 7.18.6, express-rate-limit 8.7.5, better-sqlite3 13.2.0, typescript-eslint 8.74.0, concurrently, supertest, knip, prettier). Done in `chore/jest-dom-8`: `@testing-library/jest-dom` 8 and `vitest`/`@vitest/coverage-v8` 5.1.1 (the 5.0.4 hold is lifted: the matcher types work again). Done in `chore/jsdom-31`: `jsdom` 31. Done in `chore/typescript-6`: TypeScript 6.0.3 (client gets `src/vite-env.d.ts` for the CSS import) and `@vitest/eslint-plugin` 1.6.28 (hold lifted). The workflows are already pinned at current majors.
+  render instead of in effects). Done in `chore/deps-2026-11-26`: the patch and minor bumps (vite 8.3.8, plugin-react 6.3.0, playwright 1.65.1, react-query 5.108.4, react-router-dom 7.18.6, express-rate-limit 8.7.5, better-sqlite3 13.2.0, typescript-eslint 8.74.0, concurrently, supertest, knip, prettier). Done in `chore/jest-dom-8`: `@testing-library/jest-dom` 8 and `vitest`/`@vitest/coverage-v8` 5.1.1 (the 5.0.4 hold is lifted: the matcher types work again). Done in `chore/jsdom-31`: `jsdom` 31. Done in `chore/typescript-6`: TypeScript 6.0.3 (client gets `src/vite-env.d.ts` for the CSS import) and `@vitest/eslint-plugin` 1.6.28 (hold lifted). Done in `chore/deps-2026-12-04b`: `vitest` and `@vitest/coverage-v8` 5.1.2, `@types/react` 19.3.3, `knip` 6.49.0, `vite` 8.4.0 (8.4.1 is still inside the 3-day release age). The workflows are already pinned at current majors.
 - e18e analyze flags the `exports` field in `packages/shared/package.json` as
   ignored by Node — a false positive for a workspace package; keep it.
 - **Review findings deferred on 2026-10-16** (minor; each was judged not to hurt
@@ -197,7 +210,7 @@ at once).
     produce one); "Showing 0 of 0" is announced before the first page; returning
     to a stale filter refetches every cached page.
   - Login: `useLogout` does not refresh the list and has no error feedback.
-  - Guards: `sameOrigin` exempts OPTIONS, which `cors` already answers; the
+  - Guards: `sameOrigin` exempts OPTIONS, which Express's automatic OPTIONS reply answers; the
     session-expired hook reacts to every `updated` event of a failed mutation
     (N classify calls → N session refetches).
   - Limits: a 429 on `/api/auth/me` hides the admin's controls until the next

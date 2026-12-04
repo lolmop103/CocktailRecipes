@@ -1,8 +1,30 @@
+import { STATUS_CODES } from 'node:http';
 import { type NextFunction, type Request, type Response } from 'express';
 import { isHttpError } from 'http-errors';
 import type { ApiErrorBody } from '@cocktail/shared';
 import { isAppError, TooManyRequestsError, ValidationError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
+
+const BODY_PARSER_MESSAGES: Record<string, string> = {
+  'entity.parse.failed': 'Invalid JSON',
+  'entity.too.large': 'Request too large',
+  'charset.unsupported': 'Unsupported content type',
+  'encoding.unsupported': 'Unsupported content type',
+};
+
+function standardText(status: number): string {
+  return STATUS_CODES[status] ?? 'Bad Request';
+}
+
+/** A 4xx status carried by a library error (e.g. the URIError from a malformed path). */
+function clientStatusOf(err: unknown): number | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const { status, statusCode } = err as { status?: unknown; statusCode?: unknown };
+  for (const value of [status, statusCode]) {
+    if (typeof value === 'number' && value >= 400 && value <= 499) return value;
+  }
+  return undefined;
+}
 
 function bodyFor(err: unknown): ApiErrorBody | undefined {
   if (isAppError(err)) {
@@ -14,7 +36,21 @@ function bodyFor(err: unknown): ApiErrorBody | undefined {
     };
   }
   if (isHttpError(err)) {
-    return { status: err.status, message: err.message };
+    // body-parser errors carry a string type and a message that can quote the
+    // request body; answer and log a fixed text instead. The app's own
+    // createError calls have no type and keep their message.
+    if (typeof err.type === 'string') {
+      return {
+        status: err.status,
+        message: BODY_PARSER_MESSAGES[err.type] ?? standardText(err.status),
+      };
+    }
+    // http-errors marks 5xx as not exposed: their message can hold a file path.
+    return { status: err.status, message: err.expose ? err.message : standardText(err.status) };
+  }
+  const status = clientStatusOf(err);
+  if (status !== undefined) {
+    return { status, message: standardText(status) };
   }
   return undefined;
 }

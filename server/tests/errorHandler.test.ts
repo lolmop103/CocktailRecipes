@@ -103,6 +103,49 @@ describe('errorHandler', () => {
     expect(res.json).toHaveBeenCalledWith({ status: 418, message: 'short and stout' });
   });
 
+  it('unexposedHttpError_standardText', () => {
+    const res = run(createError(500, 'ENOENT: /app/client/dist/x'));
+
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ status: 500, message: 'Internal Server Error' });
+  });
+
+  it('bodyParserJsonError_fixedMessage', () => {
+    const res = run(
+      createError(400, 'Unexpected token p in JSON at position 7: "pass', {
+        type: 'entity.parse.failed',
+      }),
+    );
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ status: 400, message: 'Invalid JSON' });
+    expect(JSON.stringify(logWarn.mock.calls)).not.toContain('pass');
+  });
+
+  it('bodyParserTooLarge_fixedMessage', () => {
+    const res = run(createError(413, 'request entity too large', { type: 'entity.too.large' }));
+
+    expect(res.json).toHaveBeenCalledWith({ status: 413, message: 'Request too large' });
+  });
+
+  it('bodyParserCharset_fixedMessage', () => {
+    const res = run(
+      createError(415, 'unsupported charset "NOPE"', { type: 'charset.unsupported' }),
+    );
+
+    expect(res.json).toHaveBeenCalledWith({ status: 415, message: 'Unsupported content type' });
+  });
+
+  it('clientErrorWithStatus_standardText_noErrorLog', () => {
+    const res = run(Object.assign(new URIError('URI malformed'), { status: 400 }));
+
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(res.json).toHaveBeenCalledWith({ status: 400, message: 'Bad Request' });
+    expect(logError).not.toHaveBeenCalled();
+    expect(logWarn).toHaveBeenCalledTimes(1);
+    expect(logWarn.mock.calls[0]?.[1]).not.toHaveProperty('stack');
+  });
+
   it('hidesUnknownErrors_behindA500', () => {
     const res = run(new Error('secret internals'));
 

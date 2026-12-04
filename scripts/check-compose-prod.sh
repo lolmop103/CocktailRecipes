@@ -64,6 +64,7 @@ else {
   const opts = (s.logging && s.logging.options) || {};
   if (!s.logging || !opts["max-size"] || !opts["max-file"]) f("logging", "log rotation (max-size and max-file) not set");
   else if (!(bytes(opts["max-size"]) <= 10 * 1024 ** 2)) f("logging", `max-size ${opts["max-size"]} is above 10m`);
+  if (((s.environment || {}).ALLOW_WEAK_ADMIN_HASH) !== "false") f("ALLOW_WEAK_ADMIN_HASH", "environment.ALLOW_WEAK_ADMIN_HASH must be \"false\"");
   if (s.init !== true) f("init", "must be true");
   if (s.ports && s.ports.length) f("ports", "no published ports allowed");
   // Writable mounts: only the /data volume and a /tmp tmpfs.
