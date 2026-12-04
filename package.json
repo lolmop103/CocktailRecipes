@@ -29,7 +29,7 @@
   "devDependencies": {
     "@playwright/test": "^1.65.1",
     "concurrently": "^10.0.7",
-    "knip": "^6.48.0",
+    "knip": "^6.49.0",
     "prettier": "^3.10.1"
   }
 }
