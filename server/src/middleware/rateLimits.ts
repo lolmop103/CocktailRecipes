@@ -5,6 +5,13 @@ import { LOGIN_REQUEST_LIMIT, READ_LIMIT, WRITE_LIMIT } from '../config/limits.j
 const READ_METHODS = new Set(['GET', 'HEAD']);
 const MESSAGE = 'Too many requests — try again in a moment';
 
+const TRAILING_SLASHES = /\/+$/;
+
+/** True for the login path in any form the router accepts (case, trailing slash). */
+function isLoginPath(path: string): boolean {
+  return path.toLowerCase().replace(TRAILING_SLASHES, '') === '/auth/login';
+}
+
 /** The library records its counters on the request under `rateLimit`. */
 type LimitedRequest = Request & { rateLimit?: RateLimitInfo };
 
@@ -42,12 +49,12 @@ export function createRateLimiters(): {
       ...common,
       ...WRITE_LIMIT,
       // Login has its own limiter below.
-      skip: (req) => READ_METHODS.has(req.method) || req.path === '/auth/login',
+      skip: (req) => READ_METHODS.has(req.method) || isLoginPath(req.path),
     }),
     login: rateLimit({
       ...common,
       ...LOGIN_REQUEST_LIMIT,
-      skip: (req) => !(req.method === 'POST' && req.path === '/auth/login'),
+      skip: (req) => !(req.method === 'POST' && isLoginPath(req.path)),
     }),
   };
 }
