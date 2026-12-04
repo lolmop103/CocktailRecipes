@@ -208,6 +208,7 @@ Values the owner has not decided are placeholders.
   - secret: `ADMIN_PASSWORD_HASH` (scrypt hash made with `hash-password`), delivered
     through the compose `env_file`;
   - `ADMIN_USERNAME`;
+  - `ALLOW_WEAK_ADMIN_HASH` is fixed to `false` by the compose file and is not set in the server's `.env`;
   - `CLIENT_ORIGIN`: the public `https://` origin, no path (placeholder until the domain
     is decided);
   - `TRUST_PROXY_HOPS`: 1 behind Caddy alone, 2 with Cloudflare in front (placeholder

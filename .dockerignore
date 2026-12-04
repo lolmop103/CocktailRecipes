@@ -13,6 +13,8 @@ server/data-store/
 # Environment files (never bake secrets into the image)
 .env
 .env.*
+**/.env
+**/.env.*
 
 # Version control
 .git/
