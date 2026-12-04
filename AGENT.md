@@ -83,7 +83,7 @@ pnpm typecheck             # tsc --noEmit
 - **Async**: async/await everywhere. No `.then()` chains. No blocking sync calls in request handlers.
 - **Error handling**: Express uses `next(err)` pattern. HTTP errors use `http-errors`. Validation failures go through `lib/validation.ts` so clients get `{ status, message, errors[] }` — never a raw Zod dump.
 - **Env vars**: Declared in `server/src/config/env.ts` and validated at startup via `zod`. Read `env`, never `process.env`, outside that module.
-- **Security**: Helmet on Express. CORS configured explicitly. No raw SQL — use parameterized queries if needed.
+- **Security**: Helmet on Express. The API is same-origin only, with no CORS; writes are checked by `sameOrigin(CLIENT_ORIGIN)`. No raw SQL — use parameterized queries if needed.
 - **GDPR**: PII annotated with JSDoc `@personalData`. No PII in logs.
 - **Logging**: `lib/logger.ts` only. `no-console` is enforced everywhere else.
 - **Ids**: allocated through `data/ids.ts`. Never `MAX(id) + 1` — ids must not be reused after a delete.

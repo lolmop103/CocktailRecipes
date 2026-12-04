@@ -111,6 +111,8 @@ timeout is 1 s, not 10 s (`docker inspect` shows `StopTimeout=1`), so `docker st
 cuts a request that needs more than 1 s; `compose.prod.yaml` sets
 `stop_grace_period: 10s` on the `cocktail` service for that reason.
 
+Small server fixes (WP26, 2026-12-04): client errors answer fixed messages, production forces the weak-hash flag off, the image build context excludes `.env` files at any depth, the API is same-origin only (no CORS), pages cannot be framed, and browser features are off by Permissions-Policy.
+
 Go-public audit work packages (2026-11-02): WP1 (production fail-safes) and WP2
 (strict CSP, no third-party font, `robots.txt`) are done. WP3, compose hardening
 (`docs/superpowers/specs/2026-11-04-compose-hardening-design.md`), is done: the
@@ -198,7 +200,7 @@ at once).
     produce one); "Showing 0 of 0" is announced before the first page; returning
     to a stale filter refetches every cached page.
   - Login: `useLogout` does not refresh the list and has no error feedback.
-  - Guards: `sameOrigin` exempts OPTIONS, which `cors` already answers; the
+  - Guards: `sameOrigin` exempts OPTIONS, which Express's automatic OPTIONS reply answers; the
     session-expired hook reacts to every `updated` event of a failed mutation
     (N classify calls → N session refetches).
   - Limits: a 429 on `/api/auth/me` hides the admin's controls until the next
