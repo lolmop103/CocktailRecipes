@@ -1,0 +1,15 @@
+# agent-kit ci-block: dependabot v1
+# Updates the pinned GitHub Actions only; npm, pub and Docker stay with the session-start
+# dependency check. One grouped pull request a week.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore(ci)

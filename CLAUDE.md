@@ -140,6 +140,11 @@ On 2026-10-30 the project moved from npm to pnpm 12 (Node 24, `engines.node`
 `pnpm-workspace.yaml`, CI rebuilt from agent-kit's blocks (`ci.yml`, `test.yml`
 with Safe Chain, the package security baseline in `changes`) and a weekly
 `security.yml` (`pnpm audit`). Push protection is a repository setting.
+Since 2026-12-04 (WP27) `security.yml` runs on the v2 blocks: `audit` (production
+dependencies), `audit-all` (all dependencies, dev tooling included; weekly run only,
+never on pull requests) and `image-scan` of the newest GitHub release; the `Dockerfile`
+base image is pinned by digest (`ARG NODE_IMAGE`, updated through the dependency check)
+and Dependabot proposes GitHub Actions updates only (`.github/dependabot.yml`).
 
 The first scope is complete (cocktail/mocktail tabs, include/exclude/"only
 these" filtering, search, rating, sorting, CRUD, classification, collections,
@@ -173,13 +178,15 @@ alias `cocktailrecipes-cocktail` (R2; on the shared server the app's own
 file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
-lived in the base image's bundled npm); and the dependency upgrades. The release has
-not run yet: the owner bumps the version and merges `develop` into `main`. A deploy
+lived in the base image's bundled npm); and the dependency upgrades. Release 0.1.0 ran on
+2026-11-29; a release is the owner bumping the version and merging `develop` into `main`. A deploy
 swap is a short restart covered by the edge's retries (SQLite rules out two containers
 at once).
 
 **Open items:**
 
+- **Owner: turn on Dependabot security alerts and updates** in the repository settings
+  (`.github/dependabot.yml` covers GitHub Actions version updates only).
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the
