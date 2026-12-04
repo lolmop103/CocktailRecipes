@@ -6,9 +6,10 @@
 #
 #   docker compose -f compose.prod.yaml up -d --build
 #
-# No ports are published: Caddy reaches the container over the shared Docker
-# network as `cocktailrecipes-cocktail:3000` (a network alias unique to this app,
-# so it cannot clash with another stack's `cocktail` service), and nothing else can.
+# No ports are published: Caddy reaches the container over the Docker network named by
+# CADDY_NETWORK (on the shared server the app's own `edge-cocktailrecipes`, which only
+# Caddy joins besides it) as `cocktailrecipes-cocktail:3000` (a network alias unique to
+# this app, so it cannot clash with another stack's `cocktail` service).
 #
 # COCKTAIL_IMAGE (optional) names the image to run, e.g. a released
 # ghcr.io/<owner>/cocktailrecipes@sha256:<digest>; with it set, run
