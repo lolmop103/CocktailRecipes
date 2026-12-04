@@ -76,10 +76,10 @@ describe('write limit', () => {
   });
 });
 
-describe('login is not limited per IP', () => {
-  it('login_moreWrongAttemptsThanTheWriteLimit_neverAnsweredByTheIpLimiter', async () => {
+describe('login and the write limit', () => {
+  it('login_twentyWrongAttempts_neverAnsweredByTheIpLimiter', async () => {
     const app = createApp();
-    for (let i = 0; i < WRITE_LIMIT + 5; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const res = await request(app)
         .post('/api/auth/login')
         .set('Origin', TEST_ORIGIN)
@@ -128,5 +128,35 @@ describe('proxy trust', () => {
     const app = await appBehindProxy();
 
     expect(app.get('trust proxy')).toBe(1);
+  });
+});
+
+describe('login request limit', () => {
+  it('login_21stRequestInAMinute_429BeforeTheBodyIsParsed', async () => {
+    const app = createApp();
+    const send = () =>
+      request(app)
+        .post('/api/auth/login')
+        .set('Origin', TEST_ORIGIN)
+        .set('Content-Type', 'application/json')
+        .send('{not json');
+    const last = await repeat(20, send);
+    expect(last.status).toBe(400);
+    const res = await send();
+    expect(res.status).toBe(429);
+    expect(res.body.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it('login_limitIsPerAddress', async () => {
+    const app = await appBehindProxy();
+    const from = (ip: string) =>
+      request(app)
+        .post('/api/auth/login')
+        .set('Origin', TEST_ORIGIN)
+        .set('X-Forwarded-For', ip)
+        .set('Content-Type', 'application/json')
+        .send('{not json');
+    await repeat(21, () => from('203.0.113.1'));
+    expect((await from('203.0.113.2')).status).toBe(400);
   });
 });

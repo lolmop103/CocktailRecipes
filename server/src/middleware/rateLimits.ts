@@ -1,6 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
 import { rateLimit, type RateLimitInfo } from 'express-rate-limit';
-import { READ_LIMIT, WRITE_LIMIT } from '../config/limits.js';
+import { LOGIN_REQUEST_LIMIT, READ_LIMIT, WRITE_LIMIT } from '../config/limits.js';
 
 const READ_METHODS = new Set(['GET', 'HEAD']);
 const MESSAGE = 'Too many requests — try again in a moment';
@@ -29,6 +29,7 @@ const common = {
 export function createRateLimiters(): {
   read: RequestHandler;
   write: RequestHandler;
+  login: RequestHandler;
 } {
   return {
     read: rateLimit({
@@ -40,8 +41,13 @@ export function createRateLimiters(): {
     write: rateLimit({
       ...common,
       ...WRITE_LIMIT,
-      // Login is throttled globally by the login throttle, not per IP.
+      // Login has its own limiter below.
       skip: (req) => READ_METHODS.has(req.method) || req.path === '/auth/login',
+    }),
+    login: rateLimit({
+      ...common,
+      ...LOGIN_REQUEST_LIMIT,
+      skip: (req) => !(req.method === 'POST' && req.path === '/auth/login'),
     }),
   };
 }
