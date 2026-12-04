@@ -29,6 +29,8 @@ services:
       NODE_ENV: production
       PORT: '3000'
       DATA_DIR: /data
+      # Test-only hash switch: forced off here (wins over env_file); the tests set it without this file.
+      ALLOW_WEAK_ADMIN_HASH: 'false'
       # Proxies in front of the app. No default: set it in .env. 1 = Caddy
       # alone, receiving visitors directly; 2 = a CDN (e.g. Cloudflare) in
       # front of Caddy. See docs/deploy.md.

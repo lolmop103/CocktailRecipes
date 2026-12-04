@@ -1,6 +1,5 @@
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import cors from 'cors';
 import createError from 'http-errors';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
@@ -12,6 +11,30 @@ import { apiCacheHeaders, NO_CACHE, staticCacheHeaders } from './middleware/cach
 
 const API_PREFIX = '/api';
 
+// Browser features the site does not use, all switched off.
+const PERMISSIONS_POLICY = [
+  'accelerometer',
+  'autoplay',
+  'camera',
+  'display-capture',
+  'encrypted-media',
+  'fullscreen',
+  'geolocation',
+  'gyroscope',
+  'magnetometer',
+  'microphone',
+  'midi',
+  'payment',
+  'picture-in-picture',
+  'publickey-credentials-get',
+  'screen-wake-lock',
+  'sync-xhr',
+  'usb',
+  'xr-spatial-tracking',
+]
+  .map((feature) => `${feature}=()`)
+  .join(', ');
+
 export function createApp(): Express {
   const app = express();
   // Behind the owner's Caddy this is 1, so req.ip is the address Caddy saw —
@@ -21,25 +44,28 @@ export function createApp(): Express {
   app.set('trust proxy', env.TRUST_PROXY_HOPS || false);
 
   // Security
+  // The API is same-origin only (the site's own pages, and the dev proxy), so no CORS headers.
   // Style, font and image sources are overridden because helmet's defaults allow https: and inline styles.
+  // X-Frame-Options is DENY so older browsers agree with frame-ancestors 'none'.
   app.use(
     helmet({
+      xFrameOptions: { action: 'deny' },
       contentSecurityPolicy: {
         useDefaults: true,
         directives: {
           styleSrc: ["'self'"],
           fontSrc: ["'self'"],
           imgSrc: ["'self'", 'data:'],
+          frameAncestors: ["'none'"],
         },
       },
     }),
   );
-  app.use(
-    cors({
-      origin: env.CLIENT_ORIGIN,
-      credentials: true,
-    }),
-  );
+  // Browser features the site never uses are switched off.
+  app.use((_req, res, next) => {
+    res.set('Permissions-Policy', PERMISSIONS_POLICY);
+    next();
+  });
 
   // Per-IP limits, before any body is parsed so a refused request costs little.
   const limits = createRateLimiters();
