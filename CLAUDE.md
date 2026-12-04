@@ -178,13 +178,15 @@ alias `cocktailrecipes-cocktail` (R2; on the shared server the app's own
 file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
-lived in the base image's bundled npm); and the dependency upgrades. The release has
-not run yet: the owner bumps the version and merges `develop` into `main`. A deploy
+lived in the base image's bundled npm); and the dependency upgrades. Release 0.1.0 ran on
+2026-11-29; a release is the owner bumping the version and merging `develop` into `main`. A deploy
 swap is a short restart covered by the edge's retries (SQLite rules out two containers
 at once).
 
 **Open items:**
 
+- **Owner: turn on Dependabot security alerts and updates** in the repository settings
+  (`.github/dependabot.yml` covers GitHub Actions version updates only).
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the

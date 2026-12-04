@@ -146,7 +146,7 @@ jobs:
             } >> "$GITHUB_OUTPUT"
           fi
   # agent-kit ci-block: security/image v2
-  # Scans the published image: image_tag on a manual run, the newest release on a schedule (local change, see below). A tag that
+  # Scans the published image: image_tag on a manual run, else the newest release (local change, see below). A tag that
   # was never published fails the run. Accepted findings go in .trivyignore
   # (see templates/ci/README.md).
   image-scan:
@@ -162,8 +162,9 @@ jobs:
         with:
           ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
           persist-credentials: false
-      # Local change (WP27): the release never publishes `latest`, so a scheduled run scans the
-      # newest GitHub release. release.yml pushes the version without the `v` (v0.1.0 -> 0.1.0).
+      # Local change (WP27): the release never publishes `latest`, so a scheduled run, and a
+      # manual run left at `latest` or empty, scans the newest GitHub release (prereleases
+      # are skipped). release.yml pushes the version without the `v` (v0.1.0 -> 0.1.0).
       - name: Image reference and database date
         id: scan
         env:
@@ -171,9 +172,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
         run: |
-          if [ "$EVENT" = schedule ]; then
-            release=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)
+          if [ "$EVENT" = schedule ] || [ "${IMAGE_TAG:-latest}" = latest ]; then
+            if ! release=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName); then
+              echo "::error::no published release to scan; run manually with image_tag set to a version"
+              exit 1
+            fi
             IMAGE_TAG=${release#v}
+            if ! [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
+              echo "::error::the newest release tag does not give a valid image tag"
+              exit 1
+            fi
           fi
           if ! [[ "${IMAGE_TAG:-latest}" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]]; then
             echo "::error::image_tag must be a published image tag matching ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$"
