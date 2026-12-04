@@ -9,14 +9,16 @@
 
 Cocktail Recipes runs as one Docker container on a VPS, behind a Caddy you
 already run in Docker. Caddy terminates HTTPS and compresses responses; the app
-publishes no port of its own and is reached only over a shared Docker network.
+publishes no port of its own and is reached only over a Docker network it shares with
+Caddy alone.
 
 ```
 visitor ──HTTPS──▶ Caddy ──http://cocktail:3000──▶ app container ──▶ SQLite (volume cocktail-prod-db)
 ```
 
-On the shared edge the upstream is the alias `cocktailrecipes-cocktail:3000` instead
-(see "Server needs"); `cocktail` is the name for a Caddy you run yourself.
+On the shared edge the upstream is the alias on the app's own network,
+`cocktailrecipes-cocktail.edge-cocktailrecipes:3000`, instead (see "Server needs"); `cocktail`
+is the name for a Caddy you run yourself.
 
 ## Prerequisites
 
@@ -26,8 +28,14 @@ On the shared edge the upstream is the alias `cocktailrecipes-cocktail:3000` ins
   with `docker network ls`.
 - A DNS name for the site pointing at the VPS (below: `cocktails.example.com`).
 - Nothing in front of Caddy: visitors connect to Caddy directly. If you put a CDN
-  such as Cloudflare in front of it, set `TRUST_PROXY_HOPS=2` in `.env` instead of 1 —
-  otherwise every visitor shares one rate-limit bucket (the CDN's address).
+  such as Cloudflare in front of it, three things together keep each visitor's own
+  address, which the rate limits and the login limits are keyed on:
+  - `TRUST_PROXY_HOPS=2` in `.env` instead of 1;
+  - Caddy trusts the CDN's published address ranges as proxies (`trusted_proxies`; on
+    the shared edge `EDGE_TRUSTED_PROXIES`), so it keeps the visitor address the CDN
+    passes on;
+  - the server accepts HTTPS only from those ranges (firewall), so nobody reaches
+    Caddy around the CDN.
 - Node 22+ on the machine where you create the password hash (your laptop is
   fine — the hash is what goes to the server, never the password).
 
@@ -199,10 +207,14 @@ format pending: this is a plain list under the skill's headings; the kit convert
 Values the owner has not decided are placeholders.
 
 - **Ports and exposure:** the `cocktail` service listens on 3000 inside the container.
-  Internal only: no published port; the edge reaches it over the shared Docker network.
-- **Domain:** one hostname, routed to `cocktailrecipes-cocktail:3000`, the service's alias on the shared
-  network (placeholder `COCKTAIL_DOMAIN`, supplied by the kit; no domain is written in
-  this repository). The edge site file is `infra/edge/sites/cocktailrecipes.caddy`
+  Internal only: no published port; the edge reaches it over the app's own Docker network.
+- **Network:** `edge-cocktailrecipes`, external to this compose, created by the edge stack. Only
+  the edge Caddy and the `cocktail` service join it; no other app's container does. The
+  service joins it through `CADDY_NETWORK=edge-cocktailrecipes` with the alias
+  `cocktailrecipes-cocktail`, and leaves the shared `edge` network.
+- **Domain:** one hostname, routed to `cocktailrecipes-cocktail.edge-cocktailrecipes:3000`, the
+  service's alias on its own network (placeholder `COCKTAIL_DOMAIN`, supplied by the kit; no
+  domain is written in this repository). The edge site file is `infra/edge/sites/cocktailrecipes.caddy`
   (request body capped at 128 KB, above the api's 64 KB JSON limit).
 - **Env vars** (template: `.env.example`; real values only on the server):
   - secret: `ADMIN_PASSWORD_HASH` (scrypt hash made with `hash-password`), delivered
@@ -213,12 +225,14 @@ Values the owner has not decided are placeholders.
     is decided);
   - `TRUST_PROXY_HOPS`: 1 behind Caddy alone, 2 with Cloudflare in front (placeholder
     until the owner decides); the server refuses to start without it;
-  - with a CDN in front, the edge must trust the CDN's address ranges so the client
-    address reaches the app; the login limits are keyed on it;
+  - with a CDN in front, the edge must trust the CDN's address ranges
+    (`EDGE_TRUSTED_PROXIES`) so the client address reaches the app, and the server
+    accepts HTTPS only from those ranges; the rate limits and the login limits are keyed
+    on that address;
   - `SESSION_TTL_DAYS=14` (the default; remove any old `30`; sessions already stored
     keep their old expiry until the next login);
-  - `LOG_LEVEL=info`, `CADDY_NETWORK` (the kit sets it to `edge`; the service joins it
-    with the alias `cocktailrecipes-cocktail`);
+  - `LOG_LEVEL=info`, `CADDY_NETWORK` (the kit sets it to `edge-cocktailrecipes`; the
+    service joins it with the alias `cocktailrecipes-cocktail`);
   - optional `COCKTAIL_IMAGE`: the released image, pinned by digest (default: local build).
     The release workflow publishes `ghcr.io/lolmop103/cocktailrecipes` under the tag of
     the `package.json` version (never `latest`) on a merge to `main`; its notes name the
@@ -242,7 +256,7 @@ Values the owner has not decided are placeholders.
   drill are the kit's, running BinMark's `infra/backup` scripts; they depend on
   BinMark's kit request R1 (a CocktailRecipes member is optional there).
 - **Scheduled jobs:** n/a — the app has none; the snapshot is run by the kit's backup job.
-- **Must NOT be exposed:** to the public: port 3000, `/data` and `/data/snapshots` (only the backup job reads the latter), the `.env` file.
+- **Must NOT be exposed:** to the public: port 3000, `/data` and `/data/snapshots` (only the backup job reads the latter), the `.env` file. To other apps' containers: port 3000 (only the edge Caddy shares `edge-cocktailrecipes`).
 - **Startup and shutdown:** the container restarts by itself (`restart: unless-stopped`)
   and runs migrations at start. On SIGTERM the app finishes in-flight requests, with a
   force timer at 8 s; `stop_grace_period` is 10 s. A deploy swap is a short restart

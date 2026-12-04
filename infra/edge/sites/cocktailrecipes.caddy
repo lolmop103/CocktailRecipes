@@ -1,6 +1,7 @@
 # Edge site file for the shared Caddy (server-ops-kit ships it at the pin).
 # COCKTAIL_DOMAIN comes from the edge .env; no domain is written here.
-# The upstream is the compose alias on the shared network (compose.prod.yaml).
+# The upstream is the compose alias on the app's own network edge-cocktailrecipes, which only
+# the edge Caddy joins besides the app (CADDY_NETWORK in compose.prod.yaml; docs/deploy.md).
 {$COCKTAIL_DOMAIN} {
 	import compress
 	import hsts
@@ -10,5 +11,5 @@
 	request_body {
 		max_size 128KB
 	}
-	reverse_proxy cocktailrecipes-cocktail:3000
+	reverse_proxy cocktailrecipes-cocktail.edge-cocktailrecipes:3000
 }

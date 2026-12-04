@@ -167,8 +167,9 @@ container behind BinMark's local edge, for a demo on the home network (README,
 server-ops-kit is the only controller of the server and deploys by image digest from
 its `apps/cocktailrecipes.yaml` (pin blocked until the owner pins a commit, domain and
 VPS); no session here plans or runs server steps. In place: the "Server needs" section
-in `docs/deploy.md`; the compose joins the shared network under the alias
-`cocktailrecipes-cocktail` (R2); the edge site file `infra/edge/sites/cocktailrecipes.caddy`
+in `docs/deploy.md`; the compose joins the network named by `CADDY_NETWORK` under the
+alias `cocktailrecipes-cocktail` (R2; on the shared server the app's own
+`edge-cocktailrecipes`, which only the edge Caddy joins besides it); the edge site file `infra/edge/sites/cocktailrecipes.caddy`
 (R1); the release workflow (`.github/workflows/release.yml`, R3), which publishes
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
