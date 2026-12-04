@@ -88,4 +88,23 @@ scripted (the 2026-11-04 compose-hardening measurement is the model).
 
 ## Measured
 
-(filled in by the measurement task)
+Method (as 2026-11-04): throwaway stack `cocktail-wp24-check` from the image built on this
+branch, the hardened `compose.prod.yaml` with only the memory limit lifted to 512m, a
+temporary network and volume, a real password hash, 1000 seeded recipes. Four parallel read
+loops ran throughout; per round 20 s of 3 parallel wrong logins, then 20 s of 20 parallel;
+three rounds. Memory is the cgroup `memory.peak` and `oom_kill`, plus a `docker stats` peak.
+
+| Round | memory.peak | oom_kill | docker stats peak | 3 parallel logins | 20 parallel logins |
+| ----- | ----------- | -------- | ----------------- | ----------------- | ------------------ |
+| 1     | 99.5 MiB    | 0        | 39.5 MiB          | 401: 3, 429: 3558 | 429: 8160          |
+| 2     | 100.6 MiB   | 0        | 40.3 MiB          | 401: 1, 429: 4169 | 429: 9640          |
+| 3     | 102.3 MiB   | 0        | 40.4 MiB          | 401: 1, 429: 3743 | 429: 10220         |
+
+Overall peak 102.3 MiB. Of it, 97.5 MiB was reached right after seeding, which runs a second
+node process in the container cgroup. Few password checks ran because all load came from one
+client address, so the request limit, the budget and the throttle refused the rest; at most
+one check runs at any moment, whatever the number of addresses.
+
+Chosen: `mem_limit` = `memswap_limit` = 192m (peak plus 30 % is 133 MiB, rounded up to a
+multiple of 64m). It leaves room for a one-off process run inside the container. Confirmation
+run at 192m: peak 72.5 MiB, 3 password checks during reads, `oom_kill` 0, container up.

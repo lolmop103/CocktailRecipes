@@ -93,11 +93,12 @@ None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescr
 
 ## Current status & next steps (updated 2026-11-26)
 
-The work-package numbers (WP1 to WP9) are those of BinMark's
-`docs/security-work-packages.md`. Login and session hardening (WP4, spec
+WP1–WP4 in this file are this repository's go-public packages, WP5 onward are BinMark's `docs/security-work-packages.md`. Login and session hardening (WP4, spec
 `2026-11-05-login-session-hardening-design.md`) is done: credential-bound sessions, a
 14 day fixed session lifetime, one session at a time, "Log out everywhere", the login
-throttle (3 free attempts, then a 30 s window with `Retry-After`) and a graceful
+throttle (3 free attempts, then a 30 s window with `Retry-After`), a per-address login
+request limit (20 a minute), one password check at a time, the per-address budget in front
+of the throttle (5 admitted attempts per 15 minutes) and a graceful
 shutdown on SIGTERM and SIGINT. WP9 (GDPR) does not apply here. What remains for the
 first deploy is server work, done by server-ops-kit once the VPS exists: WP5 Branch 3
 (the live restore drill), WP6 (baseline), WP7 (host backups and drill) and WP8 (the

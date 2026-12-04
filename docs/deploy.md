@@ -148,6 +148,9 @@ Migrations run automatically at start; the data volume is kept.
 - Login: 3 free wrong attempts, then a flat 30 s cooldown shared by everyone
   (not keyed on the client IP, no lockout). During it the answer is 429 with
   `Retry-After`. It resets after a correct login or 15 minutes without attempts.
+- Login, per client IP: at most 20 login requests a minute; at most 5 admitted
+  wrong attempts in 15 minutes (the budget, applied before the shared cooldown);
+  and only one password check runs at any moment. Over a limit the answer is 429.
 
 What it does **not** stop: a flood from many IP addresses at once (a botnet).
 No single app can; that has to be handled in front of it — by your VPS
@@ -167,7 +170,7 @@ command in a loop and a 20 s flood; see "Measured" in
 
 | Limit                                               | Value | Measured                                                              |
 | --------------------------------------------------- | ----- | --------------------------------------------------------------------- |
-| `mem_limit` and `memswap_limit` (equal, so no swap) | 128m  | peak 80 MB for the whole container, the server alone about 52 MiB     |
+| `mem_limit` and `memswap_limit` (equal, so no swap) | 192m  | peak 102.3 MiB with logins in the load (spec 2026-12-04, "Measured")  |
 | `cpus`                                              | 1.0   | 3.9 % of a core on average, 1.14 cores in a flood with the cap lifted |
 | `pids_limit`                                        | 128   | peak 23 processes                                                     |
 
@@ -222,7 +225,7 @@ Values the owner has not decided are placeholders.
   plus its write-ahead log. Small (the measured run had 1000 recipes; check on real data after
   launch); it only grows with recipes. The only writable places in the container are
   `/data` and a 16 MB `/tmp`.
-- **Resource limits:** memory 128m with no swap (peak 80 MB measured), 1 CPU (3.9 % of a
+- **Resource limits:** memory 192m with no swap (peak 102.3 MiB measured, with logins in the load), 1 CPU (3.9 % of a
   core on average, 1.14 in a flood), 128 pids (peak 23). Starting values from a measured
   run on small data; the kit reports real values back.
 - **Health endpoint:** `GET /api/health`, 200 when the app is up; expected well under 100 ms

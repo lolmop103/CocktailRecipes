@@ -1,7 +1,8 @@
 # Production: the app behind the owner's existing Caddy. See docs/deploy.md.
 # Hardened (read-only, no capabilities, resource limits). Limits measured on a
-# throwaway stack (peak 80 MB memory, 1.1 CPU in a flood, 23 processes; see "Measured"
-# in docs/superpowers/specs/2026-11-04-compose-hardening-design.md).
+# throwaway stack (CPU and processes: "Measured" in
+# docs/superpowers/specs/2026-11-04-compose-hardening-design.md; memory with logins in the
+# load, peak 102.3 MiB: "Measured" in docs/superpowers/specs/2026-12-04-login-limits-design.md).
 #
 #   docker compose -f compose.prod.yaml up -d --build
 #
@@ -48,8 +49,8 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m,noexec,nosuid
-    mem_limit: 128m
-    memswap_limit: 128m
+    mem_limit: 192m
+    memswap_limit: 192m
     cpus: 1.0
     pids_limit: 128
     logging:
