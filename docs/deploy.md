@@ -143,11 +143,15 @@ Migrations run automatically at start; the data volume is kept.
   own `Origin` (cross-site requests are refused).
 - Every read is bounded: at most 20 + 20 ingredient filters, 100 characters of
   search, pages of at most 48 recipes.
-- Per client IP: 120 API reads and 60 writes a minute. Over a limit the answer
+- Per client address (IPv6 per /56): 120 API reads and 60 writes a minute. Over a limit the answer
   is 429 with `Retry-After`.
 - Login: 3 free wrong attempts, then a flat 30 s cooldown shared by everyone
-  (not keyed on the client IP, no lockout). During it the answer is 429 with
+  (not keyed on the client address, no lockout; but one address can be refused for up to
+  15 minutes once its budget is used). During it the answer is 429 with
   `Retry-After`. It resets after a correct login or 15 minutes without attempts.
+- Login, per client address (IPv6 per /56): at most 20 login requests a minute; at most 5 admitted
+  wrong attempts in 15 minutes (the budget, applied before the shared cooldown);
+  and only one password check runs at any moment. Over a limit the answer is 429.
 
 What it does **not** stop: a flood from many IP addresses at once (a botnet).
 No single app can; that has to be handled in front of it — by your VPS
@@ -167,7 +171,7 @@ command in a loop and a 20 s flood; see "Measured" in
 
 | Limit                                               | Value | Measured                                                              |
 | --------------------------------------------------- | ----- | --------------------------------------------------------------------- |
-| `mem_limit` and `memswap_limit` (equal, so no swap) | 128m  | peak 80 MB for the whole container, the server alone about 52 MiB     |
+| `mem_limit` and `memswap_limit` (equal, so no swap) | 192m  | peak 102.3 MiB, seeding included (spec 2026-12-04, "Measured")        |
 | `cpus`                                              | 1.0   | 3.9 % of a core on average, 1.14 cores in a flood with the cap lifted |
 | `pids_limit`                                        | 128   | peak 23 processes                                                     |
 
@@ -208,6 +212,8 @@ Values the owner has not decided are placeholders.
     is decided);
   - `TRUST_PROXY_HOPS`: 1 behind Caddy alone, 2 with Cloudflare in front (placeholder
     until the owner decides); the server refuses to start without it;
+  - with a CDN in front, the edge must trust the CDN's address ranges so the client
+    address reaches the app; the login limits are keyed on it;
   - `SESSION_TTL_DAYS=14` (the default; remove any old `30`; sessions already stored
     keep their old expiry until the next login);
   - `LOG_LEVEL=info`, `CADDY_NETWORK` (the kit sets it to `edge`; the service joins it
@@ -222,7 +228,7 @@ Values the owner has not decided are placeholders.
   plus its write-ahead log. Small (the measured run had 1000 recipes; check on real data after
   launch); it only grows with recipes. The only writable places in the container are
   `/data` and a 16 MB `/tmp`.
-- **Resource limits:** memory 128m with no swap (peak 80 MB measured), 1 CPU (3.9 % of a
+- **Resource limits:** memory 192m with no swap (peak 102.3 MiB measured, seeding included), 1 CPU (3.9 % of a
   core on average, 1.14 in a flood), 128 pids (peak 23). Starting values from a measured
   run on small data; the kit reports real values back.
 - **Health endpoint:** `GET /api/health`, 200 when the app is up; expected well under 100 ms

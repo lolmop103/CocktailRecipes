@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { ipKeyGenerator } from 'express-rate-limit';
 import { loginSchema, type SessionInfo } from '@cocktail/shared';
 import { env } from '../config/env.js';
 import { readCookie, sessionCookieName, sessionCookieOptions } from '../lib/cookies.js';
@@ -17,7 +18,12 @@ authRouter.use((_req, res, next) => {
 // POST /api/auth/login
 authRouter.post('/login', async (req, res) => {
   const { username, password } = parseOrThrow(loginSchema, req.body);
-  const { token, maxAgeMs } = await authService.login(username, password);
+  const { token, maxAgeMs } = await authService.login(
+    username,
+    password,
+    Date.now(),
+    ipKeyGenerator(req.ip ?? ''),
+  );
   res.cookie(sessionCookieName(env.NODE_ENV), token, sessionCookieOptions(env.NODE_ENV, maxAgeMs));
   res.status(204).end();
 });

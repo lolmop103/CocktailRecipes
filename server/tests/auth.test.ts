@@ -8,6 +8,7 @@ import { db } from '../src/data/connection.js';
 import { adminAgent, TEST_ADMIN } from './helpers/admin.js';
 import * as passwordLib from '../src/lib/password.js';
 import { loginThrottle } from '../src/lib/loginThrottle.js';
+import { loginBudget } from '../src/lib/loginBudget.js';
 import { UnauthorizedError, TooManyRequestsError } from '../src/lib/errors.js';
 
 const app = createApp();
@@ -318,6 +319,32 @@ describe('login throttle over HTTP', () => {
 
     expect((await login(TEST_ADMIN)).status).toBe(204);
   });
+
+  it('login_budgetIsKeyedOnTheClientAddress', async () => {
+    vi.stubEnv('TRUST_PROXY_HOPS', '1');
+    vi.resetModules();
+    const { createApp: createProxied } = await import('../src/app.js');
+    const proxied = createProxied();
+    const from = (ip: string, body: Record<string, unknown>) =>
+      request(proxied)
+        .post('/api/auth/login')
+        .set('Origin', ORIGIN)
+        .set('X-Forwarded-For', ip)
+        .send(body);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      for (const s of [0, 1, 2, 33, 64]) {
+        vi.setSystemTime(s * 1000);
+        expect((await from('203.0.113.7', WRONG)).status).toBe(401);
+      }
+      vi.setSystemTime(95_000);
+
+      expect((await from('203.0.113.7', TEST_ADMIN)).status).toBe(429);
+      expect((await from('203.0.113.8', TEST_ADMIN)).status).toBe(204);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe('authService.login throttle', () => {
@@ -353,17 +380,100 @@ describe('authService.login throttle', () => {
     expect(new Set(messages)).toEqual(new Set(['Wrong username or password']));
   });
 
-  it('login_100Parallel_atMostThreeReachVerify', async () => {
+  it('login_100Parallel_onlyOneReachesVerify', async () => {
     const now = Date.now();
     const results = await Promise.allSettled(
       Array.from({ length: 100 }, () => authService.login('x', 'y', now)),
     );
 
-    expect(verify.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(verify).toHaveBeenCalledTimes(1);
     const refused = results.filter(
       (r) => r.status === 'rejected' && r.reason instanceof TooManyRequestsError,
     );
-    expect(refused).toHaveLength(97);
+    expect(refused).toHaveLength(99);
+  });
+
+  it('login_whileACheckRuns_secondRefused429RetryAfter1', async () => {
+    let release: (ok: boolean) => void = () => undefined;
+    const pending = new Promise<boolean>((resolve) => {
+      release = resolve;
+    });
+    verify.mockImplementationOnce(() => pending);
+
+    const first = authService.login('x', 'y', 0, 'A').catch((err: unknown) => err);
+    await expect(authService.login('x', 'y', 1, 'A')).rejects.toMatchObject({
+      status: 429,
+      retryAfterSeconds: 1,
+    });
+    expect(verify).toHaveBeenCalledTimes(1);
+    release(false);
+
+    expect(await first).toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('login_checkThrows_slotIsReleased', async () => {
+    verify.mockRejectedValueOnce(new Error('boom'));
+
+    await expect(authService.login('x', 'y', 0, 'A')).rejects.toThrow('boom');
+    await expect(authService.login('x', 'y', 1000, 'A')).rejects.toBeInstanceOf(UnauthorizedError);
+
+    expect(verify).toHaveBeenCalledTimes(2);
+  });
+
+  describe('address budget', () => {
+    const T = [0, 1, 2, 33, 64].map((s) => s * 1000);
+    const wrongFrom = async (key: string) => {
+      for (const t of T) {
+        await expect(authService.login('x', 'y', t, key)).rejects.toBeInstanceOf(UnauthorizedError);
+      }
+    };
+
+    it('login_budgetUsed_correctPasswordFromThatAddressRefused', async () => {
+      await wrongFrom('A');
+
+      await expect(
+        authService.login(TEST_ADMIN.username, TEST_ADMIN.password, 95_000, 'A'),
+      ).rejects.toMatchObject({ status: 429, retryAfterSeconds: 805 });
+      expect(verify).toHaveBeenCalledTimes(5);
+    });
+
+    it('login_budgetUsed_otherAddressLogsIn', async () => {
+      await wrongFrom('A');
+
+      const session = await authService.login(
+        TEST_ADMIN.username,
+        TEST_ADMIN.password,
+        95_000,
+        'B',
+      );
+
+      expect(session.token).toEqual(expect.any(String));
+    });
+
+    it('login_refusalsInsideTheWindow_doNotUseBudget', async () => {
+      for (const s of [0, 1, 2]) {
+        await expect(authService.login('x', 'y', s * 1000, 'A')).rejects.toBeInstanceOf(
+          UnauthorizedError,
+        );
+      }
+      for (const s of [3, 4, 5]) {
+        await expect(authService.login('x', 'y', s * 1000, 'A')).rejects.toMatchObject({
+          status: 429,
+        });
+      }
+
+      await expect(authService.login('x', 'y', 33_000, 'A')).rejects.toBeInstanceOf(
+        UnauthorizedError,
+      );
+    });
+
+    it('login_correct_clearsTheAddressBudget', async () => {
+      for (const t of T.slice(0, 4)) await authService.login('x', 'y', t, 'A').catch(() => 0);
+
+      await authService.login(TEST_ADMIN.username, TEST_ADMIN.password, 64_000, 'A');
+
+      expect(loginBudget.check('A', 65_000)).toEqual({ ok: true });
+    });
   });
 
   it('login_refused_verifyNeverRuns', async () => {

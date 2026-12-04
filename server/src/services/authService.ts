@@ -2,12 +2,16 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env.js';
 import { sessionStore } from '../data/sessionStore.js';
 import { logger } from '../lib/logger.js';
+import { loginBudget } from '../lib/loginBudget.js';
 import { loginThrottle } from '../lib/loginThrottle.js';
 import { verifyPassword } from '../lib/password.js';
 import { ServiceUnavailableError, TooManyRequestsError, UnauthorizedError } from '../lib/errors.js';
 
 const TOKEN_BYTES = 32;
 const DAY_MS = 86_400_000;
+
+/** True while a password check runs: scrypt is memory-hungry, so only one at a time. */
+let inFlight = false;
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest();
 
@@ -36,10 +40,30 @@ export const authService = {
     username: string,
     password: string,
     now = Date.now(),
+    clientKey = '',
   ): Promise<{ token: string; maxAgeMs: number }> {
     const { ADMIN_USERNAME, ADMIN_PASSWORD_HASH, SESSION_TTL_DAYS } = env;
     if (ADMIN_USERNAME === undefined || ADMIN_PASSWORD_HASH === undefined) {
       throw new ServiceUnavailableError('Admin login is not configured');
+    }
+
+    // No await between this check and setting the flag below.
+    if (inFlight) {
+      throw new TooManyRequestsError('Too many attempts — try again shortly', 1);
+    }
+
+    const budget = loginBudget.check(clientKey, now);
+    if (!budget.ok) {
+      // One line per window, and no client data: never the address.
+      if (budget.firstRefusal) {
+        logger.warn('Login refused: address budget used', {
+          retryAfterSeconds: budget.retryAfterSeconds,
+        });
+      }
+      throw new TooManyRequestsError(
+        'Too many attempts — try again shortly',
+        budget.retryAfterSeconds,
+      );
     }
 
     const admission = loginThrottle.admit(now);
@@ -56,7 +80,16 @@ export const authService = {
       );
     }
 
-    const passwordOk = await verifyPassword(password, ADMIN_PASSWORD_HASH);
+    // Only an attempt the throttle admits uses the address budget.
+    loginBudget.charge(clientKey, now);
+
+    inFlight = true;
+    let passwordOk: boolean;
+    try {
+      passwordOk = await verifyPassword(password, ADMIN_PASSWORD_HASH);
+    } finally {
+      inFlight = false;
+    }
     if (!sameText(username, ADMIN_USERNAME) || !passwordOk) {
       // Counts only: never the address, the typed username or password, or which one was wrong.
       logger.warn('Login failed', {
@@ -66,6 +99,7 @@ export const authService = {
       throw new UnauthorizedError('Wrong username or password');
     }
     loginThrottle.succeed();
+    loginBudget.clear(clientKey);
 
     const maxAgeMs = SESSION_TTL_DAYS * DAY_MS;
     const token = randomBytes(TOKEN_BYTES).toString('base64url');

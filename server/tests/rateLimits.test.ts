@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import request from 'supertest';
 import type { Express } from 'express';
 import { createApp } from '../src/app.js';
+import { LOGIN_REQUEST_LIMIT, WRITE_LIMIT as WRITE_CFG } from '../src/config/limits.js';
 import { adminAgent, TEST_ADMIN, TEST_ORIGIN } from './helpers/admin.js';
 
 const READ_LIMIT = 120;
@@ -76,10 +77,10 @@ describe('write limit', () => {
   });
 });
 
-describe('login is not limited per IP', () => {
-  it('login_moreWrongAttemptsThanTheWriteLimit_neverAnsweredByTheIpLimiter', async () => {
+describe('login and the write limit', () => {
+  it('login_twentyWrongAttempts_neverAnsweredByTheIpLimiter', async () => {
     const app = createApp();
-    for (let i = 0; i < WRITE_LIMIT + 5; i += 1) {
+    for (let i = 0; i < 20; i += 1) {
       const res = await request(app)
         .post('/api/auth/login')
         .set('Origin', TEST_ORIGIN)
@@ -128,5 +129,80 @@ describe('proxy trust', () => {
     const app = await appBehindProxy();
 
     expect(app.get('trust proxy')).toBe(1);
+  });
+});
+
+describe('login request limit', () => {
+  it('login_21stRequestInAMinute_429BeforeTheBodyIsParsed', async () => {
+    const app = createApp();
+    const send = () =>
+      request(app)
+        .post('/api/auth/login')
+        .set('Origin', TEST_ORIGIN)
+        .set('Content-Type', 'application/json')
+        .send('{not json');
+    const last = await repeat(20, send);
+    expect(last.status).toBe(400);
+    const res = await send();
+    expect(res.status).toBe(429);
+    expect(res.body.retryAfterSeconds).toBeGreaterThan(0);
+  });
+
+  it('login_limitIsPerAddress', async () => {
+    const app = await appBehindProxy();
+    const from = (ip: string) =>
+      request(app)
+        .post('/api/auth/login')
+        .set('Origin', TEST_ORIGIN)
+        .set('X-Forwarded-For', ip)
+        .set('Content-Type', 'application/json')
+        .send('{not json');
+    await repeat(21, () => from('203.0.113.1'));
+    expect((await from('203.0.113.2')).status).toBe(400);
+  });
+});
+
+describe('login path forms and client address', () => {
+  const badLogin = (app: Express, path: string, ip?: string) => {
+    const req = request(app).post(path).set('Origin', TEST_ORIGIN);
+    if (ip !== undefined) req.set('X-Forwarded-For', ip);
+    return req.set('Content-Type', 'application/json').send('{not json');
+  };
+
+  it('login_pathVariants_shareTheLoginLimit', async () => {
+    const app = createApp();
+    const forms = ['/api/auth/login', '/api/auth/login/', '/api/AUTH/login', '/api/auth/Login/'];
+    for (let i = 0; i < LOGIN_REQUEST_LIMIT.limit; i += 1) {
+      const res = await badLogin(app, forms[i % forms.length] as string);
+      expect(res.status).toBe(400);
+    }
+
+    const res = await badLogin(app, '/api/auth/login/');
+
+    expect(res.status).toBe(429);
+  });
+
+  it('login_twentyLogins_thenFullWriteAllowanceStillAdmittedByTheWriteLimiter', async () => {
+    const app = createApp();
+    await repeat(LOGIN_REQUEST_LIMIT.limit, () => badLogin(app, '/api/auth/login'));
+
+    for (let i = 0; i < WRITE_CFG.limit; i += 1) {
+      const res = await request(app)
+        .post('/api/collections')
+        .set('Origin', TEST_ORIGIN)
+        .send({ name: 'x' });
+      expect(res.status).not.toBe(429);
+    }
+  });
+
+  it('login_forwardedForWithSpoofedPrefix_sharesTheBucketOfTheRealAddress', async () => {
+    const app = await appBehindProxy();
+    await repeat(LOGIN_REQUEST_LIMIT.limit, () =>
+      badLogin(app, '/api/auth/login', '198.51.100.9, 203.0.113.7'),
+    );
+
+    const res = await badLogin(app, '/api/auth/login', '203.0.113.7');
+
+    expect(res.status).toBe(429);
   });
 });
