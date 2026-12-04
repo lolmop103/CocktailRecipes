@@ -140,6 +140,11 @@ On 2026-10-30 the project moved from npm to pnpm 12 (Node 24, `engines.node`
 `pnpm-workspace.yaml`, CI rebuilt from agent-kit's blocks (`ci.yml`, `test.yml`
 with Safe Chain, the package security baseline in `changes`) and a weekly
 `security.yml` (`pnpm audit`). Push protection is a repository setting.
+Since 2026-12-04 (WP27) `security.yml` runs on the v2 blocks: `audit` (production
+dependencies), `audit-all` (all dependencies, dev tooling included; weekly run only,
+never on pull requests) and `image-scan` of the newest GitHub release; the `Dockerfile`
+base image is pinned by digest (`ARG NODE_IMAGE`, updated through the dependency check)
+and Dependabot proposes GitHub Actions updates only (`.github/dependabot.yml`).
 
 The first scope is complete (cocktail/mocktail tabs, include/exclude/"only
 these" filtering, search, rating, sorting, CRUD, classification, collections,

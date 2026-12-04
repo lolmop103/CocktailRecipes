@@ -29,7 +29,9 @@ This process is not optional. It is what keeps a large change reviewable.
 
 0. **Start the first session of the day with a dependency check** (skill
    `checking-dependency-freshness`): `pnpm outdated -r` and `pnpm audit` at the repo
-   root (it covers every workspace), the `node:` image tag in the `Dockerfile`,
+   root (it covers every workspace; the weekly `security` workflow audits production
+   dependencies and, separately, all of them), the `node:` image tag and its digest
+   (`ARG NODE_IMAGE`) in the `Dockerfile`,
    the action versions in `.github/workflows/ci.yml`, and e18e
    (`pnpm dlx @e18e/cli analyze`; the `@e18e/eslint-plugin` recommended config is
    already active in every workspace). Holds are justified only by the "Versions
