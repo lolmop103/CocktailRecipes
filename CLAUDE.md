@@ -179,7 +179,9 @@ file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.gith
 `ghcr.io/lolmop103/cocktailrecipes` under the `package.json` version, never `latest`,
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
 lived in the base image's bundled npm); and the dependency upgrades. Release 0.1.0 ran on
-2026-11-29; a release is the owner bumping the version and merging `develop` into `main`. A deploy
+2026-11-29; 0.1.1 carries the login limits (WP24), the small server fixes (WP26), the
+app's own edge network (WP8 part) and the supply-chain work (WP27). A release is a
+version bump on `develop`, then the owner merging `develop` into `main`. A deploy
 swap is a short restart covered by the edge's retries (SQLite rules out two containers
 at once).
 
