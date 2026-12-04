@@ -10,9 +10,9 @@ const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 const USER = 'probe-user-7';
 const PASS = 'probe-pass-7';
 /** Runs one login and tolerates only the expected refusals (401 wrong, 429 cooldown). */
-async function attempt(u: string, p: string, now: number): Promise<void> {
+async function attempt(u: string, p: string, now: number, key = ''): Promise<void> {
   try {
-    await authService.login(u, p, now);
+    await authService.login(u, p, now, key);
   } catch (err) {
     if (!(err instanceof UnauthorizedError || err instanceof TooManyRequestsError)) throw err;
   }
@@ -55,6 +55,20 @@ describe('failed-login logging', () => {
       ['Login refused during cooldown', { retryAfterSeconds: expect.any(Number) }],
     ]);
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('budgetRefusal_logsOneLineWithoutTheAddress', async () => {
+    const address = '198.51.100.9';
+    for (const s of [0, 1, 2, 33, 64]) await attempt(USER, PASS, s * 1000, address);
+    warn.mockClear();
+
+    await attempt(USER, PASS, 95_000, address);
+    await attempt(USER, PASS, 96_000, address);
+
+    expect(linesOf('Login refused: address budget used')).toEqual([
+      ['Login refused: address budget used', { retryAfterSeconds: expect.any(Number) }],
+    ]);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(address);
   });
 
   it('login_success_logsNothing', async () => {
