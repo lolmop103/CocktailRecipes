@@ -1,6 +1,6 @@
 # Base image pinned by digest (multi-arch index of node:24-alpine, read 2026-12-04);
 # the digest is updated through the dependency check.
-ARG NODE_IMAGE=node:24-alpine@sha256:da569d43a16b0fb87cfd57abdbf55e8bf7175a19683ebca4328bbddb68061a4c
+ARG NODE_IMAGE=node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54
 
 # ---------------------------------------------------------------------------
 # Stage 1: builder — full install, build every workspace, then deploy the
