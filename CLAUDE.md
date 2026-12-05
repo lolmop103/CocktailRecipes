@@ -91,7 +91,7 @@ revisit it:
 
 None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.9` for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (minimatch DoS advisories up to 11.0.7; typescript-eslint 8.74.0 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.9, then drop the override. `cross-spawn` is 7.1.2 (GHSA-ghv9-86vm-4v8m fixed in 7.1.0) through a lock refresh, no override (2026-12-04).
 
-## Current status & next steps (updated 2026-12-04)
+## Current status & next steps (updated 2026-12-05)
 
 WP1–WP4 in this file are this repository's go-public packages, WP5 onward are BinMark's `docs/security-work-packages.md`. Login and session hardening (WP4, spec
 `2026-11-05-login-session-hardening-design.md`) is done: credential-bound sessions, a
@@ -145,6 +145,10 @@ dependencies), `audit-all` (all dependencies, dev tooling included; weekly run o
 never on pull requests) and `image-scan` of the newest GitHub release; the `Dockerfile`
 base image is pinned by digest (`ARG NODE_IMAGE`, updated through the dependency check)
 and Dependabot proposes GitHub Actions updates only (`.github/dependabot.yml`).
+Since 2026-12-05 a repository ruleset protects `main` and `develop`: every change goes
+through a pull request with `ci-ok` green, and force-pushes and deletion are blocked, with
+no bypass. Dependabot security updates are on; their pull requests target `main`, so merge
+`main` back into `develop` after one.
 
 The first scope is complete (cocktail/mocktail tabs, include/exclude/"only
 these" filtering, search, rating, sorting, CRUD, classification, collections,
@@ -180,15 +184,16 @@ file `infra/edge/sites/cocktailrecipes.caddy` (R1); the release workflow (`.gith
 after a Trivy scan (the runner image has no npm, which removed 6 HIGH findings that
 lived in the base image's bundled npm); and the dependency upgrades. Release 0.1.0 ran on
 2026-11-29; 0.1.1 carries the login limits (WP24), the small server fixes (WP26), the
-app's own edge network (WP8 part) and the supply-chain work (WP27). A release is a
+app's own edge network (WP8 part), the supply-chain work (WP27) and a refreshed base
+image. The server side is in server-ops-kit: the 192m memory limit and the network
+`edge-cocktailrecipes`, which BinMark's edge stack creates (BinMark PR #127). A release is a
 version bump on `develop`, then the owner merging `develop` into `main`. A deploy
 swap is a short restart covered by the edge's retries (SQLite rules out two containers
 at once).
 
 **Open items:**
 
-- **Owner: turn on Dependabot security alerts and updates** in the repository settings
-  (`.github/dependabot.yml` covers GitHub Actions version updates only).
+- **Next: release 0.1.1** (owner merges `develop` into `main`).
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the
