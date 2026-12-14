@@ -1,6 +1,6 @@
 {
   "name": "cocktail",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "packageManager": "pnpm@12.15.0",
   "engines": {
@@ -27,9 +27,9 @@
     "probe": "node scripts/load-probe.mjs --gate-flood"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "concurrently": "^10.0.7",
-    "knip": "^6.49.0",
-    "prettier": "^3.10.1"
+    "@playwright/test": "^1.66.0",
+    "concurrently": "^10.1.0",
+    "knip": "^6.55.0",
+    "prettier": "^3.10.2"
   }
 }
