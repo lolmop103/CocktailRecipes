@@ -91,7 +91,7 @@ revisit it:
 
 None. One override instead of an exception: `pnpm-workspace.yaml` pins `@typescript-eslint/typescript-estree>minimatch` to `^11.0.9` for GHSA-g3hv-75wg-m249, GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4 and GHSA-hqmv-qgp3-jx75 (minimatch DoS advisories up to 11.0.7; typescript-eslint 8.74.0 still asks `^10.2.2` and is capped by the TypeScript hold). Dev tooling only. Revisit when: `typescript-estree` depends on minimatch >=11.0.9, then drop the override. `cross-spawn` is 7.1.2 (GHSA-ghv9-86vm-4v8m fixed in 7.1.0) through a lock refresh, no override (2026-12-04).
 
-## Current status & next steps (updated 2026-12-05)
+## Current status & next steps (updated 2026-12-14)
 
 WP1–WP4 in this file are this repository's go-public packages, WP5 onward are BinMark's `docs/security-work-packages.md`. Login and session hardening (WP4, spec
 `2026-11-05-login-session-hardening-design.md`) is done: credential-bound sessions, a
@@ -193,7 +193,10 @@ at once).
 
 **Open items:**
 
-- **Next: release 0.1.1** (owner merges `develop` into `main`).
+- **Next: release 0.1.2** (owner merges `develop` into `main`), then server-ops-kit pins that release and
+  deploys it; 0.1.1 was released on 2026-12-05 and was never deployed. 0.1.2 carries the dependency
+  updates of 2026-12-14 (patch and minor versions, the base image digest, `helmet` 9 with unchanged
+  response headers); no app code changed.
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the
