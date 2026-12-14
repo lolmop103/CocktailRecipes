@@ -193,7 +193,10 @@ at once).
 
 **Open items:**
 
-- **Next: release 0.1.1** (owner merges `develop` into `main`).
+- **Next: release 0.1.2** (owner merges `develop` into `main`), then server-ops-kit pins that release and
+  deploys it; 0.1.1 was released on 2026-12-05 and was never deployed. 0.1.2 carries the dependency
+  updates of 2026-12-14 (patch and minor versions, the base image digest, `helmet` 9 with unchanged
+  response headers); no app code changed.
 - **Re-measure `pnpm probe` on the VPS.** The typical-filter row (budget
   ≤ 5 ms) measured 2.6–3.5 ms in the morning and 8–10 ms in the afternoon of
   2026-10-16 on unchanged code (the machine itself slowed). If it misses on the
